@@ -47,7 +47,7 @@ let MODEL = null, UNIV = [], NAMES = [], SELECTED = new Set();
 let PWIN = null;                              // P(win)-over-time history (data/pwin_history.json)
 const PWIN_SINCE = "2026-09-01";              // P(win) chart shows dates on/after this
 let INFERRED = {};        // candidate -> runoff strength inferred (no head-to-head polls)
-let BOTH_CENTRE = false;  // run BOTH ens nominees (Attal + Philippe); else the single default centrist
+let BOTH_CENTRE = true;   // both ens nominees (Attal + Philippe) always run; no toggle
 let RUNOFF_MULT = 1.0;    // multiplier on the per-draw runoff sigma2 (slider; base is calibration-driven)
 let RW = [], PE = [], INFL = [];  // per-calibration-draw arrays: drift sd, election-day error sd, runoff sigma2
 
@@ -83,64 +83,24 @@ function initModel(model) {
   UNIV.forEach(c => { INFERRED[c.name] = !!c.runoff_inferred; });
   applyDefault();
   RW = model.forward.rw_week_sd; PE = model.forward.poll_error; INFL = model.runoff.infl;
-  buildPicker();
   buildParams();
-  d3.select("#pick-reset").on("click", () => { applyDefault(); syncPicker(); update(false); });
   update(true);
 }
-// The field is fixed: every "fixed" candidate (incl. Le Pen) plus the default
-// centre nominee (Philippe) always runs. The only choice is whether BOTH ens
-// nominees (Attal + Philippe) run, applying the model.both_centre offsets, or
-// just the single default centrist. No candidate can be dropped, so there is no
-// vote redistribution.
+// The field is fixed: every "fixed" candidate (incl. Le Pen) plus both ens
+// nominees (Attal + Philippe) always run, applying the model.both_centre
+// offsets. No candidate can be dropped, so there is no vote redistribution.
 function applyDefault() {
   SELECTED = new Set(fixedNames());
   const dc = defaultCentrist(); if (dc) SELECTED.add(dc);
-  BOTH_CENTRE = !!MODEL.both_centre;
-  if (BOTH_CENTRE) CENTRE().forEach(c => SELECTED.add(c.name));
+  CENTRE().forEach(c => SELECTED.add(c.name));
 }
 
-// ---- candidate picker (single centre choice) ----
 const CENTRE = () => UNIV.filter(c => c.role === "centre");           // Attal, Philippe
 const fixedNames = () => UNIV.filter(c => c.role === "fixed").map(c => c.name);
 // the headline/default centrist (Philippe): the centre nominee in default_lineup
 const defaultCentrist = () =>
   (MODEL.default_lineup || []).find(n => CENTRE().some(c => c.name === n))
   || (CENTRE()[0] && CENTRE()[0].name);
-
-function dimToggleSides(row) {   // highlight the active side, dim the inactive one
-  d3.select(row).select(".toggle-label.left").classed("off", BOTH_CENTRE);
-  d3.select(row).select(".toggle-label.right").classed("off", !BOTH_CENTRE);
-}
-function buildPicker() {
-  const box = d3.select("#candidate-picker").html("");
-  const centre = CENTRE();
-  if (centre.length < 2 || !MODEL.both_centre) return;
-  const row = box.append("div").attr("class", "toggle-row")
-    .attr("title", "Left: only " + defaultCentrist() + " runs. Right: both centre nominees run, "
-      + "with levels from polls testing both.");
-  row.append("span").attr("class", "toggle-label left").text(shortName(defaultCentrist()) + " only");
-  const lab = row.append("label").attr("class", "switch");
-  lab.append("input").attr("class", "bothcheck").attr("type", "checkbox")
-    .property("checked", BOTH_CENTRE).on("change", onBoth);
-  lab.append("span").attr("class", "slider");
-  row.append("span").attr("class", "toggle-label right").text("both candidates");
-  dimToggleSides(row.node());
-}
-function onBoth() {
-  BOTH_CENTRE = this.checked;
-  if (BOTH_CENTRE) CENTRE().forEach(c => SELECTED.add(c.name));
-  else {                               // revert to the single default centrist
-    CENTRE().forEach(c => SELECTED.delete(c.name));
-    const dc = defaultCentrist(); if (dc) SELECTED.add(dc);
-  }
-  dimToggleSides(this.closest(".toggle-row"));
-  update(false);
-}
-function syncPicker() {
-  const bc = document.querySelector("#candidate-picker input.bothcheck");
-  if (bc) { bc.checked = BOTH_CENTRE; dimToggleSides(bc.closest(".toggle-row")); }
-}
 
 // ---- parameters panel: runoff-uncertainty knob ----
 function buildParams() {
@@ -535,7 +495,7 @@ function pwinChart(animate = true) {
   // precomputed history is optional: hide the whole panel if it is missing
   if (!PWIN || !PWIN.scenarios) { if (panel) panel.style.display = "none"; return; }
   if (panel) panel.style.display = "";
-  const sc = PWIN.scenarios[BOTH_CENTRE ? "both" : "philippe_only"];
+  const sc = PWIN.scenarios["both"];
   if (!sc) return;
 
   const parse = d3.timeParse("%Y-%m-%d");
