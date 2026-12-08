@@ -525,7 +525,7 @@ function pwinChart(animate = true) {
   svg.append("text").attr("x", x(elec)).attr("y", m.top - 4).attr("text-anchor", "end").attr("font-size", 10).attr("fill", "#999").text("election");
 
   // these keep their line + legend entry but drop the right-side end label
-  const NO_LABEL = new Set(["David Lisnard", "Gabriel Attal", "Bruno Retailleau"]);
+  const NO_LABEL = new Set(["Gabriel Attal", "Bruno Retailleau"]);
   const line = d3.line().defined(d => d != null).x((_, i) => x(dates[i])).y(d => y(d)).curve(d3.curveMonotoneX);
   const labels = [];                      // collect end labels, then de-collide vertically
   cands.forEach(n => {
