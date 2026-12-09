@@ -7,14 +7,20 @@ author_profile: false
 <link rel="stylesheet" href="style.css" />
 <div id="app" class="forecast-app">
     <header class="head">
-      <p class="sub">Bayesian poll-aggregation forecast. This is work in progress, I would love your feedback.</p>
+      <div class="lang-switch">
+        <button type="button" data-lang="en">EN</button><span class="lang-sep">|</span><button type="button" data-lang="fr">FR</button>
+      </div>
+      <h1 class="app-title lang-en">Who will win the 2027 French presidential election?</h1>
+      <h1 class="app-title lang-fr">Qui remportera la présidentielle française de 2027&nbsp;?</h1>
+      <p class="sub lang-en">Bayesian poll-aggregation forecast. This is work in progress, I would love your feedback.</p>
+      <p class="sub lang-fr">Prévision bayésienne à partir des sondages publiés en ligne. Ce projet est en cours et vos retours sont les bienvenus.</p>
       <p class="sub" id="updated"></p>
     </header>
 
     <section class="panel">
       <button id="howto-toggle" class="method-btn" aria-expanded="false">&#9656;&nbsp; How to read this forecast</button>
       <div id="howto-body" hidden>
-      <ul class="note howto">
+      <ul class="note howto lang-en">
         <li>All panels are interactive: hover over the plots to read more information.</li>
         <li>This model uses polls to simulate the upcoming French presidential election 1,000 times.</li>
         <li>The panel <i>Current forecast: Who wins the presidency?</i> reports the share of simulations won by each candidate.</li>
@@ -24,50 +30,81 @@ author_profile: false
         <li>The last panel, <i>Most likely runoff match-ups</i>, shows the simulated runoff results in the most frequent pairings coming out of the simulated first rounds.</li>
         <li><b>Note</b>: past French elections tell me how uncertain the estimates should become between now and election day.</li>
       </ul>
+      <ul class="note howto lang-fr">
+        <li>Tous les graphiques sont interactifs&nbsp;: survolez les pour afficher plus d'information.</li>
+        <li>Le modèle utilise les publiés en ligne pour simuler 1000 fois la prochaine élection présidentielle française.</li>
+        <li>Le graphique <i>Prévision actuelle&nbsp;: qui gagne la présidentielle&nbsp;?</i> indique le nombre et la proportion de simulations remportées par chaque candidat.</li>
+        <li>Le graphique <i>Historique des probabilités de victoire</i> montre l'évolution de ces proportions depuis le 1er juillet 2026.</li>
+        <li>Le graphique <i>Historique des intentions de vote au premier tour</i> montre les sondages utilisés par le modèle, qui indiquent la popularité actuelle des candidats selon ces enquêtes.</li>
+        <li>Le graphique <i>1000 simulations du premier tour</i> affiche les scores du premier tour d'après les résultats de 1000 simulations tirées du modèle.</li>
+        <li>Le dernier graphique, <i>Second tours les plus probables</i>, montre les résultats simulés du second tour dans les affrontements les plus fréquents issus des simulation du premier tour.</li>
+        <li><b>Note</b>&nbsp;: je tire des élections françaises précédentes le degré d'incertitude projeté entre aujourd'hui et le jour du scrutin.</li>
+      </ul>
       </div>
     </section>
 
     <section class="panel">
-      <h2>Current forecast: who wins the presidency?</h2>
-      <p class="note">Each dot is one simulated election, placed in the row of the
+      <h2 class="lang-en">Current forecast: who wins the presidency?</h2>
+      <h2 class="lang-fr">Prévision actuelle&nbsp;: qui gagne la présidentielle&nbsp;?</h2>
+      <p class="note lang-en">Each dot is one simulated election, placed in the row of the
         candidate who won it &mdash; so the width of each cloud is that
         candidate's chance of winning. Hover a dot to see that simulation's
         first-round result and the runoff it produced.
-        (<span id="lineup-note"></span>)</p>
+        (<span class="lineup-note"></span>)</p>
+      <p class="note lang-fr">Chaque point représente une simulation de l'élection présidentielle, placée sur la ligne du
+        candidat qui l'a remportée. La longueur de chaque nuage correspond donc à
+        la probabilité de victoire du candidat. Survolez un point pour voir le résultat
+        des premier et second tours de cette simulation.
+        (<span class="lineup-note"></span>)</p>
       <div id="windots"></div>
     </section>
 
     <section class="panel">
-      <h2>Probabilities of victory over time</h2>
-      <p class="note">Each line is the model's estimated chance of winning the presidency as
+      <h2 class="lang-en">Probabilities of victory over time</h2>
+      <h2 class="lang-fr">Historique des probabilités de victoire</h2>
+      <p class="note lang-en">Each line is the model's estimated chance of winning the presidency as
         of every poll release since September.</p>
+      <p class="note lang-fr">Chaque ligne représente la probabilité estimée par le modèle de remporter la
+        présidentielle à la date de chaque nouveau sondage publié depuis septembre.</p>
       <div id="pwin"></div>
       <div id="pwin-legend" class="legend"></div>
     </section>
 
     <section class="panel">
-      <h2>First-round vote intention over time</h2>
-      <p class="note">Lines are the model's estimate; shaded bands are the 80%
+      <h2 class="lang-en">First-round vote intention over time</h2>
+      <h2 class="lang-fr">Historique des intentions de vote au premier tour</h2>
+      <p class="note lang-en">Lines are the model's estimate; shaded bands are the 80%
         credible interval, widening toward election day. Dots are individual polls,
         each shown at the candidate's reported share (including alternatives not in the selected line-up).</p>
+      <p class="note lang-fr">Les lignes représentent l'estimation des intentions à date du modèle. Les zones ombrées sont
+        les intervalles de crédibilité (80&nbsp;%), qui deviennent plus large à l'approche du jour du scrutin (puisque le futur est plus incertain). Les points représentent
+        les sondages individuels.</p>
       <div id="fan"></div>
       <div id="fan-legend" class="legend"></div>
     </section>
 
     <section class="panel">
-      <h2>First round in 1,000 simulated elections</h2>
-      <p class="note">Each dot is one simulated first-round result. The two
+      <h2 class="lang-en">First round in 1,000 simulated elections</h2>
+      <h2 class="lang-fr">1000 simulations du premier tour</h2>
+      <p class="note lang-en">Each dot is one simulated first-round result. The two
         candidates with the highest scores advance to the runoff, so candidates
         clustered near the top are fighting for the second qualifying spot.</p>
+      <p class="note lang-fr">Chaque point est une simulation de résultat du premier tour. Les deux
+        candidats dont les scores sont les plus élevés accèdent au second tour.</p>
       <div id="sim"></div>
     </section>
 
     <section class="panel">
-      <h2>Most likely runoff match-ups</h2>
-      <p class="note">The runoffs that occur most often across simulations. Each
+      <h2 class="lang-en">Most likely runoff match-ups</h2>
+      <h2 class="lang-fr">Second tours les plus probables</h2>
+      <p class="note lang-en">The runoffs that occur most often across simulations. Each
         dot is one simulated runoff, placed by the RN candidate's second-round
         share and coloured by the winner; the dashed line is the 50% threshold.
         Hover a dot for that runoff's result.</p>
+      <p class="note lang-fr">Les seconds tours les plus fréquents d'après les simulations du premier tour.
+        Chaque point est une simulation de second tour, placé en fonction de la proportion de votes obtenue par le candidat RN
+        et coloré selon le vainqueur. La ligne en pointillés représente le seuil de victoire de 50&nbsp;%.
+        Survolez un point pour afficher le résultat précis de ce second tour.</p>
       <div id="matchups"></div>
     </section>
 
@@ -78,7 +115,7 @@ author_profile: false
         <p class="note">The runoff outcome carries an irreducible uncertainty calibrated from past
           elections (see the methodology). The knob below scales that spread (&times;&sigma;<sub>2</sub>)
           if you want to explore a wider or narrower runoff; everything is recomputed.
-          <button id="params-reset" class="linklike">Reset parameters</button></p>
+          <button class="params-reset linklike">Reset parameters</button></p>
 
         <div id="param-globals"></div>
 
@@ -405,12 +442,18 @@ author_profile: false
     </section>
 
     <footer class="foot">
-      <p>Model: weekly random-walk aggregation of first-round polls (softmax over the
+      <p class="lang-en">Model: weekly random-walk aggregation of first-round polls (softmax over the
         candidates in each poll, with pollster house effects),
         chained to a Bradley&ndash;Terry runoff model. Priors for opinion drift,
         poll error and house effects are calibrated on the 2012, 2017, and 2022
         elections. Shares are among expressed votes. Turnout and undecideds are not
         modelled separately. Built with R, Stan and D3.js.</p>
+      <p class="lang-fr">Modèle&nbsp;: agrégation hebdomadaire par marche aléatoire des sondages de premier tour
+        (softmax sur les candidats de chaque sondage, avec effets d'institut),
+        enchaînée à un modèle de second tour de Bradley&ndash;Terry. Les priors sur la dérive de l'opinion,
+        l'erreur des sondages et les effets d'institut sont calibrés sur les élections de 2012, 2017 et 2022.
+        Les parts sont parmi les suffrages exprimés. La participation et les indécis ne sont pas modélisés
+        séparément. Réalisé avec R, Stan et D3.js.</p>
     </footer>
 </div>
 <script src="lib/d3.min.js"></script>

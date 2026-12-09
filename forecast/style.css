@@ -193,3 +193,21 @@
 .forecast-app .frac .den {
   padding: 0.1em 0.2em 0;
 }
+
+/* ---- language toggle (EN / FR) ---- */
+/* Static prose exists as .lang-en / .lang-fr twins; show only the active one. */
+.forecast-app.lang-en .lang-fr { display: none; }
+.forecast-app.lang-fr .lang-en { display: none; }
+
+.forecast-app .lang-switch { float: right; margin: 4px 0 0; font-size: 13px;
+  color: #bbb; user-select: none; }
+.forecast-app .lang-switch .lang-sep { margin: 0 4px; color: #ccc; }
+.forecast-app .lang-switch button { background: none; border: none; font: inherit;
+  font-size: 13px; color: #999; cursor: pointer; padding: 0; letter-spacing: .02em; }
+.forecast-app .lang-switch button:hover { color: #3b5bdb; }
+.forecast-app .lang-switch button.active { color: var(--ink); font-weight: 700; cursor: default; }
+
+/* The Jekyll theme renders its own <h1> from the front-matter title; this page
+   supplies a bilingual headline instead. style.css loads only on /forecast/, so
+   hiding the theme title here cannot affect the rest of the site. */
+.page__title { display: none; }

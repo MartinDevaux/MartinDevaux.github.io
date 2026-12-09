@@ -1,6 +1,6 @@
 /* France 2027 forecast — client-side recompute for any candidate subset. */
 const fmtPct = p => (p == null ? "—" : (p * 100 < 1 && p > 0 ? "<1%" : Math.round(p * 100) + "%"));
-const fmtDate = s => new Date(s + "T00:00").toLocaleDateString("en-GB",
+const fmtDate = s => new Date(s + "T00:00").toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB",
   { day: "numeric", month: "short", year: "numeric" });
 // surname, keeping French particles (so "Marine Le Pen" -> "Le Pen")
 const PARTICLES = ["le", "la", "de", "du", "des", "van", "von", "del", "da"];
@@ -11,6 +11,94 @@ function shortName(n) {
 }
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const colorOf = n => COLOR[n] || (NAMES.indexOf(n) >= 0 ? UNIV[NAMES.indexOf(n)].color : null) || "#888";
+
+// =====================================================================
+// Internationalisation (EN / FR). Static prose lives as .lang-en/.lang-fr
+// twins in index.html (toggled by a class on #app); this dictionary covers
+// the strings D3 renders at runtime (axis labels, legends, tooltips, …).
+// =====================================================================
+const I18N = {
+  en: {
+    title_method: "Methodology &amp; model details",
+    title_params: "Parameters &amp; assumptions",
+    title_howto: "How to read this forecast",
+    loadError: "Could not load data/model.json — run R/08_export_draws.R first. ",
+    sliderRunoff: "Runoff uncertainty  ×σ₂  (scales the calibrated runoff spread)",
+    updatedPrefix: "Updated ", updatedSuffix: ".",
+    axisPolls: "polls", axisForecast: "forecast", axisElection: "election",
+    infTitle: "No head-to-head runoff polls — strength inferred from bloc",
+    infNote: "* runoff strength inferred (no head-to-head polls)",
+    ofSimulations: "of simulations", wins: "wins", vs: "vs",
+    winPresidency: "Win presidency", reachRunoff: "Reach runoff",
+    firstRound: "First round", range80: "80% range",
+    oneSimElection: "One simulated election", oneSimRunoff: "One simulated runoff",
+    runoffResult: "Runoff result", runoffLabel: "runoff",
+    predicted: "predicted", kindForecast: "forecast", kindEstimate: "estimate",
+    pwinLabel: "P(win)",
+    lineupNote: "Hypothetical: both centre nominees (Attal and Philippe) run. Centre levels are set by the polls that test both; the rest of the field is borrowed from the main fit.",
+  },
+  fr: {
+    // Methodology & Parameters panels stay in English in both languages (user preference).
+    title_method: "Methodology &amp; model details",
+    title_params: "Parameters &amp; assumptions",
+    title_howto: "Comment lire cette prévision",
+    loadError: "Impossible de charger data/model.json — exécutez d'abord R/08_export_draws.R. ",
+    // slider lives in the English-only Parameters panel
+    sliderRunoff: "Runoff uncertainty  ×σ₂  (scales the calibrated runoff spread)",
+    updatedPrefix: "Mis à jour le ", updatedSuffix: ".",
+    axisPolls: "sondages", axisForecast: "prévision", axisElection: "élection",
+    infTitle: "Aucun sondage de 2ᵉ tour en duel — force déduite du bloc",
+    infNote: "* force au 2ᵉ tour déduite (aucun sondage en duel)",
+    ofSimulations: "des simulations", wins: "l'emporte", vs: "contre",
+    winPresidency: "Gagne la présidence", reachRunoff: "Atteint le 2ᵉ tour",
+    firstRound: "Premier tour", range80: "intervalle 80 %",
+    oneSimElection: "Une élection simulée", oneSimRunoff: "Un 2ᵉ tour simulé",
+    runoffResult: "Résultat du 2ᵉ tour", runoffLabel: "2ᵉ tour",
+    predicted: "prédit", kindForecast: "prévision", kindEstimate: "estimation",
+    pwinLabel: "P(victoire)",
+    lineupNote: "Hypothèse : les deux candidats du centre (Attal et Philippe) se présentent. Les niveaux du centre sont fixés par les sondages qui les testent tous les deux ; le reste du champ est repris de l'estimation principale.",
+  },
+};
+const D3_TIME = {
+  en: { dateTime: "%x, %X", date: "%-m/%-d/%Y", time: "%-I:%M:%S %p", periods: ["AM", "PM"],
+    days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    shortDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    shortMonths: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] },
+  fr: { dateTime: "%A %e %B %Y à %X", date: "%d/%m/%Y", time: "%H:%M:%S", periods: ["AM", "PM"],
+    days: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+    shortDays: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."],
+    months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    shortMonths: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."] },
+};
+let LANG = (() => {
+  const saved = localStorage.getItem("forecastLang");
+  if (saved === "en" || saved === "fr") return saved;
+  return (navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+})();
+const tr = k => (I18N[LANG] && I18N[LANG][k] != null) ? I18N[LANG][k] : I18N.en[k];
+function applyLangClass() {
+  const app = document.getElementById("app");
+  app.classList.remove("lang-en", "lang-fr");
+  app.classList.add("lang-" + LANG);
+  document.querySelectorAll(".lang-switch button[data-lang]").forEach(b =>
+    b.classList.toggle("active", b.dataset.lang === LANG));
+}
+function applyTimeLocale() { d3.timeFormatDefaultLocale(D3_TIME[LANG]); }
+function setLang(lang) {
+  if (lang !== "en" && lang !== "fr") return;
+  LANG = lang;
+  localStorage.setItem("forecastLang", lang);
+  applyLangClass();
+  applyTimeLocale();
+  applyToggleLabels();
+  if (DATA) renderAll(DATA);     // redraw so axis labels / legends / tooltips re-render
+}
+applyLangClass();
+applyTimeLocale();
+document.querySelectorAll(".lang-switch button[data-lang]").forEach(b =>
+  b.addEventListener("click", () => setLang(b.dataset.lang)));
+
 // stop the first/last x-axis tick labels from spilling past the SVG edges
 function insetAxisEdgeLabels(axisG) {
   const t = axisG.selectAll(".tick text"), n = t.size();
@@ -25,17 +113,28 @@ function decollideUp(labels, bottomY, LH = 11) {
 }
 
 // collapsible-section toggles (work independently of data load)
-function wireToggle(btnId, bodyId, label) {
-  document.getElementById(btnId).addEventListener("click", function () {
-    const body = document.getElementById(bodyId), open = body.hidden;
-    body.hidden = !open;
-    this.setAttribute("aria-expanded", String(open));
-    this.innerHTML = (open ? "&#9662;" : "&#9656;") + "&nbsp; " + label;
+const TOGGLES = [
+  ["method-toggle", "method-body", "title_method"],
+  ["params-toggle", "params-body", "title_params"],
+  ["howto-toggle", "howto-body", "title_howto"],
+];
+const toggleLabel = btn =>
+  (document.getElementById(btn.dataset.body).hidden ? "&#9656;" : "&#9662;") + "&nbsp; " + tr(btn.dataset.key);
+function wireToggle(btnId, bodyId, key) {
+  const btn = document.getElementById(btnId);
+  btn.dataset.body = bodyId; btn.dataset.key = key;
+  btn.innerHTML = toggleLabel(btn);
+  btn.addEventListener("click", function () {
+    const body = document.getElementById(bodyId);
+    body.hidden = !body.hidden;
+    this.setAttribute("aria-expanded", String(!body.hidden));
+    this.innerHTML = toggleLabel(this);
   });
 }
-wireToggle("method-toggle", "method-body", "Methodology &amp; model details");
-wireToggle("params-toggle", "params-body", "Parameters &amp; assumptions");
-wireToggle("howto-toggle", "howto-body", "How to read this forecast");
+function applyToggleLabels() {
+  TOGGLES.forEach(([id]) => { const b = document.getElementById(id); b.innerHTML = toggleLabel(b); });
+}
+TOGGLES.forEach(([id, body, key]) => wireToggle(id, body, key));
 
 const tip = d3.select("body").append("div").attr("class", "tooltip");
 const showTip = html => tip.html(html).style("opacity", 1);
@@ -76,7 +175,7 @@ Promise.all([
   d3.json("data/pwin_history.json").catch(() => null)   // optional: chart self-hides if absent
 ]).then(([model, pwin]) => { PWIN = pwin; initModel(model); }).catch(err =>
   d3.select("#app").append("p").style("color", "crimson")
-    .text("Could not load data/model.json — run R/08_export_draws.R first. " + err));
+    .text(tr("loadError") + err));
 
 function initModel(model) {
   MODEL = model; UNIV = model.candidates; NAMES = UNIV.map(c => c.name);
@@ -116,9 +215,9 @@ function buildParams() {
   };
 
   const g = d3.select("#param-globals").html("");
-  slider(g, "Runoff uncertainty  ×σ₂  (scales the calibrated runoff spread)", 0, 2.5, 0.1, () => RUNOFF_MULT, v => RUNOFF_MULT = v);
+  slider(g, tr("sliderRunoff"), 0, 2.5, 0.1, () => RUNOFF_MULT, v => RUNOFF_MULT = v);
 
-  d3.select("#params-reset").on("click", () => {
+  d3.selectAll(".params-reset").on("click", () => {
     RUNOFF_MULT = 1.0;
     buildParams(); update(false);
   });
@@ -271,8 +370,8 @@ function prep(data) {
   MODEL.candidates.forEach(c => { COLOR[c.name] = c.color; });  // all candidates -> dots for any polled name
   data.candidates.forEach(c => { COLOR[c.name] = c.color; });   // selected (legend/lines)
   (data.summary || []).forEach(s => { STATS[s.candidate] = s; });
-  d3.select("#updated").text("Updated " + data.updated + ".");
-  d3.select("#lineup-note").text(data.lineup_note || "");
+  d3.select("#updated").text(tr("updatedPrefix") + data.updated + tr("updatedSuffix"));
+  d3.selectAll(".lineup-note").text(LANG === "fr" ? tr("lineupNote") : (data.lineup_note || tr("lineupNote")));
 }
 function render(data) {                 // first load: scroll-triggered animation
   prep(data);
@@ -305,10 +404,10 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 
 function candStats(name) {
   const s = STATS[name] || {};
-  return `<div class="tt-row">Win presidency<b>${fmtPct(s.p_win)}</b></div>` +
-    `<div class="tt-row">Reach runoff<b>${fmtPct(s.p_runoff)}</b></div>` +
-    `<div class="tt-row">First round<b>${s.mean_share != null ? s.mean_share.toFixed(1) + "%" : "—"}</b></div>` +
-    (s.share_lo != null ? `<div class="tt-row tt-sub">80% range<b>${s.share_lo.toFixed(1)}–${s.share_hi.toFixed(1)}%</b></div>` : "");
+  return `<div class="tt-row">${tr("winPresidency")}<b>${fmtPct(s.p_win)}</b></div>` +
+    `<div class="tt-row">${tr("reachRunoff")}<b>${fmtPct(s.p_runoff)}</b></div>` +
+    `<div class="tt-row">${tr("firstRound")}<b>${s.mean_share != null ? s.mean_share.toFixed(1) + "%" : "—"}</b></div>` +
+    (s.share_lo != null ? `<div class="tt-row tt-sub">${tr("range80")}<b>${s.share_lo.toFixed(1)}–${s.share_hi.toFixed(1)}%</b></div>` : "");
 }
 
 /* ---- 1. who wins — one dot per simulation the candidate won ---- */
@@ -354,20 +453,20 @@ function winDots(data, animate = true) {
 }
 function winHtml(s, cols) {
   const sw = n => `<span class="tt-sw" style="background:${COLOR[n] || "#888"}"></span>`;
-  const inf = n => INFERRED[n] ? '<span class="tt-inf" title="No head-to-head runoff polls — strength inferred from bloc">*</span>' : "";
+  const inf = n => INFERRED[n] ? `<span class="tt-inf" title="${tr("infTitle")}">*</span>` : "";
   const other = s.w === s.a ? s.b : s.a;
   const pW = Math.round((s.w === s.a ? s.pa : 1 - s.pa) * 100);
   const note = (INFERRED[s.a] || INFERRED[s.b])
-    ? `<div class="tt-note">* runoff strength inferred (no head-to-head polls)</div>` : "";
+    ? `<div class="tt-note">${tr("infNote")}</div>` : "";
   const runoff =
-    `<div class="tt-line">${sw(s.a)} ${s.a}${inf(s.a)} <span class="tt-vs">vs</span> ${sw(s.b)} ${s.b}${inf(s.b)}</div>` +
-    `<div class="tt-win">&rarr; ${sw(s.w)} <b>${s.w}</b> wins</div>` +
-    `<div class="tt-odds">runoff: ${s.w} ${pW}% &middot; ${other} ${100 - pW}%</div>` + note;
+    `<div class="tt-line">${sw(s.a)} ${s.a}${inf(s.a)} <span class="tt-vs">${tr("vs")}</span> ${sw(s.b)} ${s.b}${inf(s.b)}</div>` +
+    `<div class="tt-win">&rarr; ${sw(s.w)} <b>${s.w}</b> ${tr("wins")}</div>` +
+    `<div class="tt-odds">${tr("runoffLabel")}: ${s.w} ${pW}% &middot; ${other} ${100 - pW}%</div>` + note;
   const r1 = cols.map((n, j) => ({ n, v: s.s[j] })).sort((a, b) => b.v - a.v).map((o, rank) =>
     `<div class="tt-row${o.n === s.w ? " tt-hi" : ""}">${sw(o.n)}${o.n}` +
-    `${rank < 2 ? ' <span class="tt-run">runoff</span>' : ""}<b>${o.v.toFixed(1)}%</b></div>`).join("");
-  return `<div class="tt-h">One simulated election</div>` +
-    `<div class="tt-sec">Runoff result</div>${runoff}<div class="tt-sec">First round</div>${r1}`;
+    `${rank < 2 ? ` <span class="tt-run">${tr("runoffLabel")}</span>` : ""}<b>${o.v.toFixed(1)}%</b></div>`).join("");
+  return `<div class="tt-h">${tr("oneSimElection")}</div>` +
+    `<div class="tt-sec">${tr("runoffResult")}</div>${runoff}<div class="tt-sec">${tr("firstRound")}</div>${r1}`;
 }
 
 /* ---- 2. trajectory fan chart + poll dots + crosshair ---- */
@@ -393,8 +492,8 @@ function fanChart(data, animate = true) {
   svg.append("rect").attr("x", gx).attr("y", m.top).attr("width", (W - m.right) - gx)
     .attr("height", H - m.bottom - m.top).attr("fill", "#3b5bdb").attr("opacity", 0.05);
   svg.append("text").attr("x", gx - 5).attr("y", m.top - 4).attr("text-anchor", "end")
-    .attr("font-size", 10).attr("fill", "#aaa").text("polls");
-  svg.append("text").attr("x", gx + 5).attr("y", m.top - 4).attr("font-size", 10).attr("fill", "#8a97c9").text("forecast");
+    .attr("font-size", 10).attr("fill", "#aaa").text(tr("axisPolls"));
+  svg.append("text").attr("x", gx + 5).attr("y", m.top - 4).attr("font-size", 10).attr("fill", "#8a97c9").text(tr("axisForecast"));
 
   insetAxisEdgeLabels(svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.bottom})`)
     .call(d3.axisBottom(x).ticks(6).tickFormat(d3.timeFormat("%b %Y"))));
@@ -405,7 +504,7 @@ function fanChart(data, animate = true) {
   svg.append("line").attr("x1", gx).attr("x2", gx).attr("y1", m.top).attr("y2", H - m.bottom)
     .attr("stroke", "#8a97c9").attr("stroke-width", 1);
   svg.append("line").attr("class", "elec-line").attr("x1", x(elec)).attr("x2", x(elec)).attr("y1", m.top).attr("y2", H - m.bottom);
-  svg.append("text").attr("x", x(elec)).attr("y", m.top - 4).attr("text-anchor", "middle").attr("font-size", 10).attr("fill", "#999").text("election");
+  svg.append("text").attr("x", x(elec)).attr("y", m.top - 4).attr("text-anchor", "middle").attr("font-size", 10).attr("fill", "#999").text(tr("axisElection"));
 
   const area = d3.area().defined(d => d[0] != null).x((_, i) => x(dates[i])).y0(d => y(d[0])).y1(d => y(d[1])).curve(d3.curveMonotoneX);
   const line = d3.line().defined(d => d != null).x((_, i) => x(dates[i])).y(d => y(d)).curve(d3.curveMonotoneX);
@@ -451,8 +550,8 @@ function fanChart(data, animate = true) {
         fdots[k].style("display", v == null ? "none" : null).attr("cx", sx).attr("cy", v == null ? 0 : y(v)); });
       const rows = names.map(n => ({ n, v: data.round1.trajectory[n].p50[i] })).filter(o => o.v != null).sort((a, b) => b.v - a.v)
         .map(o => `<div class="tt-row"><span class="tt-sw" style="background:${COLOR[o.n]}"></span>${o.n}<b>${o.v.toFixed(1)}%</b></div>`).join("");
-      const kind = dates[i] > gen ? "forecast" : "estimate";
-      showTip(`<div class="tt-h">${fmtDate(data.round1.dates[i])} <span class="tt-sub">· predicted (${kind})</span></div>${rows}`);
+      const kind = dates[i] > gen ? tr("kindForecast") : tr("kindEstimate");
+      showTip(`<div class="tt-h">${fmtDate(data.round1.dates[i])} <span class="tt-sub">· ${tr("predicted")} (${kind})</span></div>${rows}`);
       moveTip(ev);
     });
 
@@ -522,7 +621,7 @@ function pwinChart(animate = true) {
   y.ticks(6).forEach(t => svg.append("line").attr("class", "gridline")
     .attr("x1", m.left).attr("x2", W - m.right).attr("y1", y(t)).attr("y2", y(t)));
   svg.append("line").attr("class", "elec-line").attr("x1", x(elec)).attr("x2", x(elec)).attr("y1", m.top).attr("y2", H - m.bottom);
-  svg.append("text").attr("x", x(elec)).attr("y", m.top - 4).attr("text-anchor", "end").attr("font-size", 10).attr("fill", "#999").text("election");
+  svg.append("text").attr("x", x(elec)).attr("y", m.top - 4).attr("text-anchor", "end").attr("font-size", 10).attr("fill", "#999").text(tr("axisElection"));
 
   // these keep their line + legend entry but drop the right-side end label
   const NO_LABEL = new Set(["Gabriel Attal", "Bruno Retailleau"]);
@@ -566,7 +665,7 @@ function pwinChart(animate = true) {
         fdots[k].style("display", v == null ? "none" : null).attr("cx", sx).attr("cy", v == null ? 0 : y(v)); });
       const rows = cands.map(n => ({ n, v: S[n][i] })).filter(o => o.v != null).sort((a, b) => b.v - a.v)
         .map(o => `<div class="tt-row"><span class="tt-sw" style="background:${colorOf(o.n)}"></span>${o.n}<b>${o.v.toFixed(0)}%</b></div>`).join("");
-      showTip(`<div class="tt-h">${fmtDate(sc.dates[keepIdx[i]])} <span class="tt-sub">· P(win)</span></div>${rows}`);
+      showTip(`<div class="tt-h">${fmtDate(sc.dates[keepIdx[i]])} <span class="tt-sub">· ${tr("pwinLabel")}</span></div>${rows}`);
       moveTip(ev);
     });
 }
@@ -615,8 +714,8 @@ function simHtml(draw, cols, hiName) {
   const rows = cols.map((n, j) => ({ n, v: draw[j] })).sort((a, b) => b.v - a.v);
   const body = rows.map((o, rank) =>
     `<div class="tt-row${o.n === hiName ? " tt-hi" : ""}"><span class="tt-sw" style="background:${COLOR[o.n] || "#888"}"></span>${o.n}` +
-    `${rank < 2 ? ' <span class="tt-run">runoff</span>' : ""}<b>${o.v.toFixed(1)}%</b></div>`).join("");
-  return `<div class="tt-h">One simulated election</div>${body}`;
+    `${rank < 2 ? ` <span class="tt-run">${tr("runoffLabel")}</span>` : ""}<b>${o.v.toFixed(1)}%</b></div>`).join("");
+  return `<div class="tt-h">${tr("oneSimElection")}</div>${body}`;
 }
 
 /* ---- 4. runoff match-ups: one dot per simulated runoff ---- */
@@ -637,7 +736,7 @@ function matchups(data, animate = true) {
   }).filter(p => p.count >= Math.max(5, nTot * 0.01)).sort((A, B) => B.count - A.count).slice(0, 5);
 
   const sw = n => `<span class="tt-sw" style="background:${COLOR[n] || "#888"}"></span>`;
-  const inf = n => INFERRED[n] ? '<span class="tt-inf" title="No head-to-head runoff polls — strength inferred from bloc">*</span>' : "";
+  const inf = n => INFERRED[n] ? `<span class="tt-inf" title="${tr("infTitle")}">*</span>` : "";
   const last = shortName;
   const Wm = document.getElementById("matchups").clientWidth || 700;
   const H = 60, m = { l: 8, r: 8, t: 6, b: 16 };
@@ -647,7 +746,7 @@ function matchups(data, animate = true) {
     const c = box.append("div").attr("class", "matchup");
     const head = c.append("div").attr("class", "mu-head");
     head.append("span").html(`${sw(mu.a)} ${mu.a}${inf(mu.a)}`);
-    head.append("span").attr("class", "freq").text(`${Math.round(100 * mu.count / nTot)}% of simulations`);
+    head.append("span").attr("class", "freq").text(`${Math.round(100 * mu.count / nTot)}% ${tr("ofSimulations")}`);
     head.append("span").html(`${mu.b}${inf(mu.b)} ${sw(mu.b)}`);
 
     const svg = c.append("svg").attr("width", Wm).attr("height", H);
@@ -667,16 +766,16 @@ function matchups(data, animate = true) {
         reset(); hi = this;
         d3.select(this).attr("r", 7).attr("opacity", 1).attr("stroke", "#fff").attr("stroke-width", 0.8);
         const winner = d.bWins ? mu.b : mu.a, ws = Math.round(Math.max(d.x, 100 - d.x));
-        showTip(`<div class="tt-h">One simulated runoff</div>` +
-          `<div class="tt-line">${sw(mu.a)} ${mu.a} <span class="tt-vs">vs</span> ${sw(mu.b)} ${mu.b}</div>` +
-          `<div class="tt-win">&rarr; ${sw(winner)} <b>${winner}</b> wins ${ws}&ndash;${100 - ws}</div>`);
+        showTip(`<div class="tt-h">${tr("oneSimRunoff")}</div>` +
+          `<div class="tt-line">${sw(mu.a)} ${mu.a} <span class="tt-vs">${tr("vs")}</span> ${sw(mu.b)} ${mu.b}</div>` +
+          `<div class="tt-win">&rarr; ${sw(winner)} <b>${winner}</b> ${tr("wins")} ${ws}&ndash;${100 - ws}</div>`);
         moveTip(ev);
       }).on("mousemove", moveTip).on("mouseleave", function () { reset(); hideTip(); });
     if (animate) svg.selectAll("circle.mudot").transition().delay((d, i) => i * per).duration(120)
       .attr("r", 4).attr("opacity", 0.5);
 
     const foot = c.append("div").attr("class", "mu-foot");
-    foot.append("span").style("color", COLOR[mu.a]).text(`${last(mu.a)} wins ${Math.round(100 * (1 - mu.bFrac))}%`);
-    foot.append("span").style("color", COLOR[mu.b]).text(`${last(mu.b)} wins ${Math.round(100 * mu.bFrac)}%`);
+    foot.append("span").style("color", COLOR[mu.a]).text(`${last(mu.a)} ${tr("wins")} ${Math.round(100 * (1 - mu.bFrac))}%`);
+    foot.append("span").style("color", COLOR[mu.b]).text(`${last(mu.b)} ${tr("wins")} ${Math.round(100 * mu.bFrac)}%`);
   });
 }
