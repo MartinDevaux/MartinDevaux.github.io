@@ -470,6 +470,50 @@ function winHtml(s, cols) {
 }
 
 /* ---- 2. trajectory fan chart + poll dots + crosshair ---- */
+// --- poll adjustment --------------------------------------------------
+// A poll's reported shares are conditional on the line-up it tested, which is
+// usually not the selected scenario (e.g. it tested Philippe alone, not both
+// centrists). Plotting raw shares against the scenario trajectory is apples-to-
+// oranges and produces a systematic gap. Instead we re-express each poll in the
+// selected line-up R: take the poll's deviation from the model on its OWN
+// line-up, fill any scenario candidate the poll didn't test from the model, and
+// renormalise over R. Dots then scatter around the line (cf. FiveThirtyEight /
+// Economist "adjusted polls"). The raw share stays in the hover tooltip.
+function meanBetaTable() {
+  if (MODEL._mb) return MODEL._mb;
+  const beta = MODEL.latent.beta, Dt = beta.length, C = beta[0].length, Wn = beta[0][0].length;
+  const mb = Array.from({ length: C }, () => new Float64Array(Wn));
+  for (let c = 0; c < C; c++) for (let w = 0; w < Wn; w++) {
+    let s = 0; for (let d = 0; d < Dt; d++) s += beta[d][c][w];
+    mb[c][w] = s / Dt;
+  }
+  return (MODEL._mb = mb);
+}
+function pollWeekIdx(date) {
+  const ds = MODEL.weeks.dates, lw = MODEL.forward.last_week;
+  let w = 0; for (let i = 0; i < ds.length; i++) { if (ds[i] <= date) w = i; else break; }
+  return Math.min(w, lw - 1);
+}
+// returns { name: adjustedPct } for the modelled candidates the poll tested
+// that are part of the selected line-up R
+function adjustPollToLineup(poll, R) {
+  const mb = meanBetaTable(), wi = pollWeekIdx(poll.date);
+  const meta = n => UNIV[NAMES.indexOf(n)];
+  const centreMean = n => (BOTH_CENTRE && MODEL.both_centre && MODEL.both_centre[n])
+    ? d3.mean(MODEL.both_centre[n]) : 0;
+  const S = poll.scores.filter(s => NAMES.indexOf(s.name) >= 0 && s.pct != null);
+  if (!S.length) return {};
+  const sumS = d3.sum(S, s => Math.max(s.pct, 1e-4));
+  const phat = softmax(S.map(s => mb[NAMES.indexOf(s.name)][wi]));   // model fit on the poll's own line-up
+  const res = {};                                                    // per-candidate residual (log scale)
+  S.forEach((s, k) => { res[s.name] = Math.log(Math.max(s.pct, 1e-4) / sumS) - Math.log(phat[k]); });
+  const Rw = R.filter(n => (meta(n).first_week || 1) <= wi + 1);     // scenario field at this week (same gating as the line)
+  const sh = softmax(Rw.map(n => mb[NAMES.indexOf(n)][wi] + centreMean(n) + (res[n] || 0)));
+  const out = {};
+  Rw.forEach((n, k) => { if (n in res) out[n] = sh[k] * 100; });
+  return out;
+}
+
 function fanChart(data, animate = true) {
   const el = document.getElementById("fan");
   const W = el.clientWidth || 860, H = 380;
@@ -481,9 +525,10 @@ function fanChart(data, animate = true) {
   const names = data.candidates.map(c => c.name);
 
   const x = d3.scaleTime().domain(d3.extent(dates.concat([elec]))).range([m.left, W - m.right]);
+  // adjust each poll onto the selected line-up so dots are comparable to the line
+  const adjAll = (data.round1.polls || []).map(p => adjustPollToLineup(p, names));
   let ymax = 0; names.forEach(n => ymax = Math.max(ymax, d3.max(data.round1.trajectory[n].p90)));
-  // let tall data dots (e.g. an RN nominee not in the selected line-up) fit
-  (data.round1.polls || []).forEach(p => p.scores.forEach(s => { if (s.name in COLOR) ymax = Math.max(ymax, s.pct); }));
+  adjAll.forEach(a => { for (const n in a) if (n in COLOR) ymax = Math.max(ymax, a[n]); });
   const y = d3.scaleLinear().domain([0, Math.ceil(ymax / 5) * 5 + 2]).range([H - m.bottom, m.top]);
 
   d3.select("#fan").selectAll("svg").remove();          // idempotent: never duplicate
@@ -556,11 +601,13 @@ function fanChart(data, animate = true) {
     });
 
   const dotG = svg.append("g");
-  (data.round1.polls || []).forEach(poll => {
+  (data.round1.polls || []).forEach((poll, pi) => {
     const px = x(parse(poll.date));
+    const adj = adjAll[pi];
     poll.scores.forEach(s => {
       if (!(s.name in COLOR)) return;
-      dotG.append("circle").attr("class", "dot").attr("cx", px).attr("cy", y(s.pct))
+      if (!(s.name in adj)) return;         // only candidates that are in the selected line-up
+      dotG.append("circle").attr("class", "dot").attr("cx", px).attr("cy", y(adj[s.name]))
         .attr("r", animate ? 0 : 2.6).attr("fill", COLOR[s.name]).attr("opacity", 0.55)
         .on("mouseenter", function (ev) {
           focus.style("display", "none");
